@@ -22,10 +22,13 @@ class SheetLayout:
         self.capacity = self.columns * self.rows
         if not self.capacity:
             raise ValueError("No labels fit on the sheet with these margins.")
+        if sheet.skip_cells >= self.capacity:
+            raise ValueError("Used first-sheet positions must be smaller than sheet capacity.")
         self.labels = project.labels
         self.ends = list(accumulate(label.quantity for label in self.labels))
         self.total = self.ends[-1] if self.ends else 0
-        self.page_count = (self.total + self.capacity - 1) // self.capacity
+        self.page_count = ((self.total + sheet.skip_cells + self.capacity - 1) // self.capacity
+                           if self.total else 0)
 
     @staticmethod
     def _fit(space, size, gap):
@@ -34,13 +37,13 @@ class SheetLayout:
     def placements(self, page):
         if not 0 <= page < self.page_count:
             return
-        start = page * self.capacity
-        stop = min(start + self.capacity, self.total)
+        start = max(0, page * self.capacity - self.sheet.skip_cells)
+        stop = min((page + 1) * self.capacity - self.sheet.skip_cells, self.total)
         index = bisect_right(self.ends, start)
         for position in range(start, stop):
             if position == self.ends[index]:
                 index += 1
-            row, column = divmod(position - start, self.columns)
+            row, column = divmod(position + self.sheet.skip_cells - page * self.capacity, self.columns)
             x = self.sheet.left + column * (self.template.width + self.sheet.gap_x)
             y = self.sheet.top + row * (self.template.height + self.sheet.gap_y)
             yield self.labels[index], x, y

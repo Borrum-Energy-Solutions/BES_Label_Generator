@@ -42,10 +42,11 @@ area**, a **15 mm blank wrapping area**, **three bold centered lines**, and
 - **File → Import CSV** maps your headers to text lines and an optional quantity.
   You can map CSV to any supported line count. Unmapped lines stay blank.
   A blank or unmapped quantity uses the template default.
-- **File → Import BES inventory** opens `inventory/cables.yaml` from your local
-  `office-infrastructure` checkout. Review cable types and verification status.
-  Only approved, field-verified records with three approved text lines become
-  printable labels; each has two copies.
+- **File → Import BES inventory** opens `inventory/cables.csv`. Select a section
+  or all sections. Planned cables import as pairs; unassigned endpoints are skipped.
+- To reuse an intact partially printed sheet, use **Sheet → Paper, margins and
+  spacing** and enter the number of used first-sheet positions. Reset it to zero
+  for a new sheet.
 - **File → Save project** keeps labels, formatting, quantities, template, and sheet
   settings in JSON. **Export CSV** exports the text and quantities.
 
@@ -180,6 +181,7 @@ class TemplateDialog(FormDialog):
         self.align.setCurrentText(template.align)
         self.guides = self.add("Cutting guides", checkbox(template.guides))
         self.copies = self.add("Default copies", integer(template.copies, 1, MAX_COPIES))
+        self.compact_detail = self.add("Compact optional third detail", checkbox(template.compact_detail))
 
     def update_printed(self):
         self.printed.setText(f"{self.height.value() - self.wrap.value():.2f}")
@@ -189,7 +191,7 @@ class TemplateDialog(FormDialog):
             self.name.text(), self.width.value(), self.height.value(), self.wrap.value(),
             self.padding.value(), self.lines.value(), self.family.currentText(), self.size.value(),
             self.bold.isChecked(), self.align.currentText(), self.guides.isChecked(),
-            self.copies.value(),
+            self.copies.value(), self.compact_detail.isChecked(),
         )
         try:
             validate_template(self.result_value)
@@ -214,6 +216,7 @@ class SheetDialog(FormDialog):
         self.bottom = self.add("Bottom margin (mm)", spin(sheet.bottom))
         self.gap_x = self.add("Horizontal gap (mm)", spin(sheet.gap_x))
         self.gap_y = self.add("Vertical gap (mm)", spin(sheet.gap_y))
+        self.skip_cells = self.add("Used first-sheet label positions", integer(sheet.skip_cells, 0, 1000000))
         self.paper.currentTextChanged.connect(self.update_dimensions)
         self.update_dimensions(self.paper.currentText())
 
@@ -229,7 +232,7 @@ class SheetDialog(FormDialog):
     def accept(self):
         self.result_value = Sheet(*(control.value() for control in
                                    (self.width, self.height, self.left, self.right, self.top,
-                                    self.bottom, self.gap_x, self.gap_y)))
+                                    self.bottom, self.gap_x, self.gap_y, self.skip_cells)))
         try:
             validate_sheet(self.result_value)
         except ValueError as exc:

@@ -47,22 +47,28 @@ Map any source column to any line in the import dialog. An unmapped line is blan
 
 ## BES infrastructure import
 
-In **File → Import BES inventory**, select `inventory/cables.yaml` from your local
-`office-infrastructure` checkout. The review dialog groups every physical cable
-record by category and shows endpoints, purpose, verification status and notes.
-Incomplete candidates remain visible but cannot be added to the print project.
+The authoritative patch is `inventory/cables.csv` in the local
+`office-infrastructure` checkout. Use **File → Import BES inventory**, select
+that file, and choose a cable category (or all categories). Importing is read-only.
+Assigned planned and verified cables become two identical labels. A blank source
+is allowed on a power label for handwriting; other unassigned rows are skipped.
+An optional `detail` column becomes a fourth printed line before the purpose;
+labels without detail remain three-line labels. The BES preset uses the bundled
+Barlow Condensed font at 13 pt (11 pt for four lines, width fitted), 25 × 30 mm geometry and 15 mm
+printed height by default. Custom templates can be used for thinner cables.
 
-The YAML must use schema version 1 and a `cables` mapping of category names to
-lists. Only when top-level `label_approval: approved` is set, a cable has
-`status: field_verified`, both endpoints are complete, and its `label_lines`
-contains exactly three approved nonblank strings will it import as a label
-with **two identical copies**. Reversed duplicate endpoint pairs are skipped.
-The checkout stays read-only. Approve wiring and the naming convention in the
-infrastructure inventory before providing `label_lines`; no draft labels are
-auto-generated. CSV and manually created labels are unchanged.
+The first import into an empty default project uses a centered 6 × 8 paired grid
+on US Letter, matching the thick-cable PDF. To reuse an intact partially printed
+sheet, keep the same dimensions and margins and set **Sheet → Paper, margins and
+spacing → Used first-sheet label positions** to the count of already used
+individual cells, read left to right/top to bottom (e.g. 10 = five pairs).
+The offset applies only on the first page. Reset to zero for fresh paper.
+Preview before printing at Actual size / 100%. Do not feed damaged or cut-up
+paper through the printer.
 
-The older `network/port-map.md` is historical documentation, not the GUI import
-source.
+Select a section, then use **File → Export CSV** if you want a separate editable
+label CSV; this does not edit the canonical cable patch. The normal CSV import
+and manual editor remain available. Legacy YAML import remains read-only.
 
 ## Tests
 

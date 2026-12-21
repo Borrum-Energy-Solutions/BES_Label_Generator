@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout,
-    QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
+    QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton, QInputDialog,
     QScrollArea, QSplitter, QTabWidget, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
@@ -18,7 +18,9 @@ from .csv_data import csv_columns, export_csv, import_csv
 from .dialogs import (CsvDialog, HelpDialog, InventoryDialog, SheetDialog,
                       TemplateDialog, combo, integer, spin)
 from .layout import SheetLayout
-from .models import ALIGNMENTS, MAX_COPIES, Label, Line, Project
+from .models import ALIGNMENTS, MAX_COPIES, Label, Line, Project, Sheet
+from .patch_csv import (read_patch, categories, selected_rows, patch_template,
+                        paired_sheet, labels_from_patch)
 from .pdf_export import export_pdf, label_pdf, sheet_pdf
 from .preview import Preview
 from .storage import load_project, load_template, save_project, save_template
@@ -383,12 +385,15 @@ class MainWindow(QMainWindow):
 
     def open_inventory(self):
         default_inventory = (Path.home() / "Documents" / "Office_Infrastructure"
-                             / "office-infrastructure" / "inventory" / "cables.yaml")
+                             / "office-infrastructure" / "inventory" / "cables.csv")
         start = default_inventory if default_inventory.is_file() else Path.home() / "Documents"
         path, _ = QFileDialog.getOpenFileName(
-            self, "Select the BES cable inventory", str(start), "YAML (*.yaml *.yml)"
+            self, "Select the BES cable inventory", str(start), "Cable patch CSV (*.csv);;Legacy YAML (*.yaml *.yml)"
         )
         if not path:
+            return
+        if Path(path).suffix.lower() == ".csv":
+            self.open_patch(path)
             return
         data = self._attempt(read_cable_inventory, path)
         if data is None:
@@ -401,6 +406,35 @@ class MainWindow(QMainWindow):
         if dialog.exec():
             self.append_labels(labels)
             self.statusBar().showMessage(f"Imported {len(labels)} approved cables.", 8000)
+
+    def open_patch(self, path):
+        rows = self._attempt(read_patch, path)
+        if rows is None:
+            return
+        options = ["All categories"] + categories(rows)
+        choice, accepted = QInputDialog.getItem(
+            self, "Cable section", "Import section:", options, 0, False)
+        if not accepted:
+            return
+        category = None if choice == options[0] else choice
+        selected = selected_rows(rows, category)
+        if not selected:
+            QMessageBox.information(self, "Cable patch", "No assigned cables in this section.")
+            return
+        if not self.project.labels:
+            self.project.template = patch_template(self.project.template, selected)
+            if self.project.sheet == Sheet():
+                self.project.sheet = paired_sheet()
+        elif self.project.template.lines == 3 and any(row["detail"] for row in selected):
+            # Preserve existing three-line labels' purpose as line four.
+            for label in self.project.labels:
+                label.lines.insert(2, Line())
+            self.project.template.lines = 4
+            self.project.template.compact_detail = True
+        labels = self._attempt(labels_from_patch, rows, self.project.template, category)
+        if labels is not None:
+            self.append_labels(labels)
+            self.statusBar().showMessage(f"Imported {len(labels)} planned cable pairs.", 8000)
 
     def write_csv(self):
         path = self.choose("Export CSV", "CSV (*.csv)", saving=True)

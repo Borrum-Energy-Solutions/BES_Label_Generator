@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## Unreleased
+
+- Import the canonical BES patch CSV by category, with optional detail and paired labels.
+- Reuse an intact partially printed sheet with a first-page cell offset.
+- Bundle the approved condensed label font and use the centered paired-grid preset on first patch import.
+
 ## 1.0.0
 
 - Added a Windows label editor with per-line formatting, independent quantities, and live label and sheet previews.

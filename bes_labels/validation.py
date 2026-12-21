@@ -23,7 +23,7 @@ def validate_template(template):
     number(template.copies, "Default quantity", 1, MAX_COPIES, integer=True)
     if template.family not in FAMILIES or template.align not in ALIGNMENTS:
         raise ValueError("Unknown font family or alignment.")
-    if type(template.bold) is not bool or type(template.guides) is not bool:
+    if any(type(value) is not bool for value in (template.bold, template.guides, template.compact_detail)):
         raise ValueError("Template weight and guides must be boolean values.")
 
 
@@ -32,6 +32,7 @@ def validate_sheet(sheet):
         number(getattr(sheet, name), f"Paper {name}", 1, 2000)
     for name in ("left", "right", "top", "bottom", "gap_x", "gap_y"):
         number(getattr(sheet, name), name, 0, 2000)
+    number(sheet.skip_cells, "Used first-sheet positions", 0, 1000000, integer=True)
     if sheet.left + sheet.right >= sheet.width or sheet.top + sheet.bottom >= sheet.height:
         raise ValueError("Page margins must leave printable space.")
 

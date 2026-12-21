@@ -1,7 +1,7 @@
 ﻿from dataclasses import dataclass, field
 
 ALIGNMENTS = ("Left", "Center", "Right")
-FAMILIES = ("Vera Sans", "Arial", "Calibri", "Courier New", "Times New Roman")
+FAMILIES = ("Barlow Condensed", "Vera Sans", "Arial", "Calibri", "Courier New", "Times New Roman")
 PAPER = {"US Letter": (215.9, 279.4), "A4": (210.0, 297.0)}
 MAX_LINES = 32
 MAX_COPIES = 10000
@@ -21,6 +21,7 @@ class Template:
     align: str = "Center"
     guides: bool = True
     copies: int = 2
+    compact_detail: bool = False
 
     @property
     def printed_height(self):
@@ -57,6 +58,7 @@ class Sheet:
     bottom: float = 10
     gap_x: float = 0
     gap_y: float = 0
+    skip_cells: int = 0
 
 
 @dataclass

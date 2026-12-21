@@ -12,6 +12,7 @@ from .layout import PT
 from .validation import validate_label
 
 FONT_FILES = {
+    "Barlow Condensed": ("BarlowCondensed_400Regular.ttf", "BarlowCondensed_700Bold.ttf"),
     "Vera Sans": ("Vera.ttf", "VeraBd.ttf"),
     "Arial": ("arial.ttf", "arialbd.ttf"),
     "Calibri": ("calibri.ttf", "calibrib.ttf"),
@@ -22,7 +23,8 @@ FONT_FILES = {
 
 @lru_cache
 def font_for(family, bold):
-    directory = (Path(reportlab.__file__).parent / "fonts" if family == "Vera Sans"
+    directory = (Path(__file__).parent / "fonts" if family == "Barlow Condensed"
+                 else Path(reportlab.__file__).parent / "fonts" if family == "Vera Sans"
                  else Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts")
     path = directory / FONT_FILES[family][bold]
     if not path.is_file():
@@ -72,6 +74,7 @@ class TextRun:
     x: float
     baseline: float
     bounds: tuple[float, float, float, float]
+    scale_x: float = 1.0
 
 
 def fit_text(label, template):
@@ -79,9 +82,12 @@ def fit_text(label, template):
     validate_label(label, template)
     padding = template.padding * PT
     available = (template.width - 2 * template.padding) * PT
-    slot = (template.printed_height - 2 * template.padding) * PT / template.lines
+    lines = label.lines
+    if template.compact_detail and len(lines) == 4 and not lines[2].text.strip():
+        lines = [lines[0], lines[1], lines[3]]
+    slot = (template.printed_height - 2 * template.padding) * PT / len(lines)
     runs = []
-    for index, line in enumerate(label.lines):
+    for index, line in enumerate(lines):
         if not line.text.strip():
             continue
         bold = template.bold if line.bold is None else line.bold
@@ -90,16 +96,21 @@ def fit_text(label, template):
         width = right - left
         height = y_max - y_min
         # Leave space for floating-point rounding in the PDF content stream.
-        size = min(line.size or template.size,
-                   available / max(width, 1e-9) * 0.999,
-                   slot / max(height, 1e-9) * 0.999)
+        if template.family == "Barlow Condensed":
+            cap = 11 if template.compact_detail and len(lines) == 4 else template.size
+            size = min(line.size or template.size, cap, slot / max(height, 1e-9) * 0.999)
+            scale_x = min(0.896, available / max(width * size, 1e-9) * 0.999)
+        else:
+            size = min(line.size or template.size, available / max(width, 1e-9) * 0.999,
+                       slot / max(height, 1e-9) * 0.999)
+            scale_x = 1.0
         align = line.align or template.align
-        free_width = available - width * size
+        free_width = available - width * size * scale_x
         offset = {"Left": 0, "Center": free_width / 2, "Right": free_width}[align]
         baseline = padding + (index + 0.5) * slot + (y_min + y_max) * size / 2
-        runs.append(TextRun(line.text, font.fontName, size, padding + offset - left * size,
+        runs.append(TextRun(line.text, font.fontName, size, padding + offset - left * size * scale_x,
                             baseline, (padding + offset, baseline - y_max * size,
-                                       padding + offset + width * size, baseline - y_min * size)))
+                                       padding + offset + width * size * scale_x, baseline - y_min * size), scale_x))
     return runs
 
 
@@ -112,7 +123,11 @@ def draw_labels(canvas, template, page_height, placements, fitted):
             fitted[key] = fit_text(label, template)
         for run in fitted[key]:
             canvas.setFont(run.font, run.size)
-            canvas.drawString(origin_x + run.x, origin_y - run.baseline, run.text)
+            canvas.saveState()
+            canvas.translate(origin_x + run.x, origin_y - run.baseline)
+            canvas.scale(run.scale_x, 1)
+            canvas.drawString(0, 0, run.text)
+            canvas.restoreState()
         if template.guides:
             left, top = round(origin_x, 8), round(origin_y, 8)
             right = round((x + template.width) * PT, 8)
