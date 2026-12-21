@@ -34,7 +34,8 @@ def load_project(path):
     project = Project(
         Template(**data["template"]),
         Sheet(**data["sheet"]),
-        [Label([Line(**line) for line in label["lines"]], label["quantity"])
+        [Label([Line(**line) for line in label["lines"]], label["quantity"],
+               label.get("print_enabled", True))
          for label in data["labels"]],
     )
     validate_project(project)

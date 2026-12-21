@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout,
-    QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton, QInputDialog,
+    QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
     QScrollArea, QSplitter, QTabWidget, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .bes_inventory import labels_from_inventory, read_cable_inventory
 from .csv_data import csv_columns, export_csv, import_csv
-from .dialogs import (CsvDialog, HelpDialog, InventoryDialog, SheetDialog,
+from .dialogs import (CategoryDialog, CsvDialog, HelpDialog, InventoryDialog, SheetDialog,
                       TemplateDialog, combo, integer, spin)
 from .layout import SheetLayout
 from .models import ALIGNMENTS, MAX_COPIES, Label, Line, Project, Sheet
@@ -84,11 +84,14 @@ class MainWindow(QMainWindow):
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.currentCellChanged.connect(self.select_label)
+        self.table.itemChanged.connect(self.update_print_selection)
         left_layout.addWidget(self.table, 1)
         buttons = QHBoxLayout()
         self.add_button = self.button(buttons, "Add label", self.add_label)
         self.duplicate_button = self.button(buttons, "Duplicate", self.duplicate_label)
         self.delete_button = self.button(buttons, "Delete", self.delete_label)
+        self.button(buttons, "Check all", lambda: self.set_print_selection(True))
+        self.button(buttons, "Uncheck all", lambda: self.set_print_selection(False))
         left_layout.addLayout(buttons)
 
         self.editor_area = QScrollArea()
@@ -131,14 +134,15 @@ class MainWindow(QMainWindow):
 
     def refresh_table(self, row=0):
         template = self.project.template
-        self.summary.setText(f"{template.name}  ·  {template.width:g} × {template.height:g} mm")
+        self.update_summary()
         self.table.blockSignals(True)
         self.table.clear()
-        headers = [*(f"Line {i + 1}" for i in range(template.lines)), "Copies"]
+        headers = ["Print", *(f"Line {i + 1}" for i in range(template.lines)), "Copies"]
         self.table.setColumnCount(len(headers))
         self.table.setHorizontalHeaderLabels(headers)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.table.setRowCount(len(self.project.labels))
         for index in range(len(self.project.labels)):
             self.update_table_row(index)
@@ -149,11 +153,49 @@ class MainWindow(QMainWindow):
         self.select_label(row, force=True)
         self.update_title()
 
+    def update_summary(self):
+        template = self.project.template
+        selected = [label for label in self.project.labels if label.print_enabled]
+        copies = sum(label.quantity for label in selected)
+        self.summary.setText(
+            f"{template.name}  ·  {template.width:g} × {template.height:g} mm"
+            f"  ·  {len(selected)}/{len(self.project.labels)} rows checked  ·  {copies} labels")
+
     def update_table_row(self, row):
         label = self.project.labels[row]
+        blocked = self.table.blockSignals(True)
+        check = QTableWidgetItem()
+        check.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable |
+                       Qt.ItemFlag.ItemIsUserCheckable)
+        check.setCheckState(Qt.CheckState.Checked if label.print_enabled else Qt.CheckState.Unchecked)
+        check.setToolTip("Include this row in the sheet and print PDF")
+        self.table.setItem(row, 0, check)
         values = [*(line.text for line in label.lines), str(label.quantity)]
-        for column, value in enumerate(values):
+        for column, value in enumerate(values, start=1):
             self.table.setItem(row, column, QTableWidgetItem(value))
+        self.table.blockSignals(blocked)
+
+    def update_print_selection(self, item):
+        if item.column() != 0 or not 0 <= item.row() < len(self.project.labels):
+            return
+        enabled = item.checkState() == Qt.CheckState.Checked
+        label = self.project.labels[item.row()]
+        if label.print_enabled != enabled:
+            label.print_enabled = enabled
+            self.changed()
+
+    def set_print_selection(self, enabled):
+        blocked = self.table.blockSignals(True)
+        modified = False
+        for row, label in enumerate(self.project.labels):
+            if label.print_enabled != enabled:
+                label.print_enabled = enabled
+                self.table.item(row, 0).setCheckState(
+                    Qt.CheckState.Checked if enabled else Qt.CheckState.Unchecked)
+                modified = True
+        self.table.blockSignals(blocked)
+        if modified:
+            self.changed()
 
     def select_label(self, row, column=0, previous_row=-1, previous_column=0, force=False):
         if row == self.selected and not force:
@@ -213,6 +255,7 @@ class MainWindow(QMainWindow):
 
     def changed(self):
         self.dirty = True
+        self.update_summary()
         self.update_title()
         self.queue_preview()
 
@@ -247,7 +290,7 @@ class MainWindow(QMainWindow):
                 sheet_pdf(stream, layout, [self.page.value() - 1])
                 self.sheet_preview.display(stream.getvalue())
             else:
-                self.sheet_preview.display(message="Add labels to preview the sheet.")
+                self.sheet_preview.display(message="Check at least one label row to preview the sheet.")
         except ValueError as exc:
             self.sheet_preview.display(message=str(exc))
 
@@ -411,12 +454,11 @@ class MainWindow(QMainWindow):
         rows = self._attempt(read_patch, path)
         if rows is None:
             return
-        options = ["All categories"] + categories(rows)
-        choice, accepted = QInputDialog.getItem(
-            self, "Cable section", "Import section:", options, 0, False)
-        if not accepted:
+        dialog = CategoryDialog(self, {category: len(selected_rows(rows, category))
+                                      for category in categories(rows)})
+        if not dialog.exec():
             return
-        category = None if choice == options[0] else choice
+        category = dialog.result_value
         selected = selected_rows(rows, category)
         if not selected:
             QMessageBox.information(self, "Cable patch", "No assigned cables in this section.")

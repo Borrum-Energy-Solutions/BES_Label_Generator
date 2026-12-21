@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Select multiple inventory categories in one import.
+- Toggle printing per label row; keep unchecked rows in saved projects.
 - Import the canonical BES patch CSV by category, with optional detail and paired labels.
 - Reuse an intact partially printed sheet with a first-page cell offset.
 - Bundle the approved condensed label font and use the centered paired-grid preset on first patch import.

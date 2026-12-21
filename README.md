@@ -49,7 +49,7 @@ Map any source column to any line in the import dialog. An unmapped line is blan
 
 The authoritative patch is `inventory/cables.csv` in the local
 `office-infrastructure` checkout. Use **File → Import BES inventory**, select
-that file, and choose a cable category (or all categories). Importing is read-only.
+that file, and check any combination of cable categories (or Select all). Importing is read-only.
 Assigned planned and verified cables become two identical labels. A blank source
 is allowed on a power label for handwriting; other unassigned rows are skipped.
 An optional `detail` column becomes a fourth printed line before the purpose;
@@ -65,6 +65,11 @@ individual cells, read left to right/top to bottom (e.g. 10 = five pairs).
 The offset applies only on the first page. Reset to zero for fresh paper.
 Preview before printing at Actual size / 100%. Do not feed damaged or cut-up
 paper through the printer.
+
+Use the **Print** checkbox at the beginning of each row to include or exclude it
+from the sheet preview and PDF. **Check all** and **Uncheck all** make it easy
+to select a small batch quickly. The project saves these checkboxes; unchecked rows
+remain editable and are included in ordinary CSV export.
 
 Select a section, then use **File → Export CSV** if you want a separate editable
 label CSV; this does not edit the canonical cable patch. The normal CSV import

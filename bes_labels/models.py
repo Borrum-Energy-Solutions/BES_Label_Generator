@@ -40,6 +40,7 @@ class Line:
 class Label:
     lines: list[Line]
     quantity: int
+    print_enabled: bool = True
 
     @classmethod
     def from_text(cls, template, texts=(), quantity=None):

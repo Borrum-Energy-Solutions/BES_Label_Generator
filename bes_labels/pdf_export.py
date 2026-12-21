@@ -37,7 +37,7 @@ def sheet_pdf(target, layout, pages):
 def export_pdf(path, project):
     layout = SheetLayout(project)
     if not layout.page_count:
-        raise ValueError("Add at least one label before exporting.")
+        raise ValueError("Select at least one label for printing before exporting.")
     path = Path(path)
     with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
         temporary = Path(stream.name)

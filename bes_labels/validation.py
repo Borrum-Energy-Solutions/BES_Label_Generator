@@ -39,6 +39,8 @@ def validate_sheet(sheet):
 
 def validate_label(label, template):
     number(label.quantity, "Quantity", 1, MAX_COPIES, integer=True)
+    if type(label.print_enabled) is not bool:
+        raise ValueError("Print selection must be a boolean.")
     if len(label.lines) != template.lines:
         raise ValueError(f"Each label must have {template.lines} lines.")
     for line in label.lines:

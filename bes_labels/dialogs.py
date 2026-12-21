@@ -1,6 +1,6 @@
 ﻿from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-    QLabel, QLineEdit, QMessageBox, QScrollArea, QSpinBox, QTextBrowser,
+    QLabel, QLineEdit, QMessageBox, QScrollArea, QSpinBox, QTextBrowser, QHBoxLayout, QPushButton,
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -42,8 +42,10 @@ area**, a **15 mm blank wrapping area**, **three bold centered lines**, and
 - **File → Import CSV** maps your headers to text lines and an optional quantity.
   You can map CSV to any supported line count. Unmapped lines stay blank.
   A blank or unmapped quantity uses the template default.
-- **File → Import BES inventory** opens `inventory/cables.csv`. Select a section
-  or all sections. Planned cables import as pairs; unassigned endpoints are skipped.
+- **File → Import BES inventory** opens `inventory/cables.csv`. Check the sections
+  you want to import (or Select all). Planned cables import as pairs; unassigned endpoints are skipped.
+- Check the **Print** column on the label rows you want to include in the sheet.
+  Use **Check all** or **Uncheck all** to change the entire print selection.
 - To reuse an intact partially printed sheet, use **Sheet → Paper, margins and
   spacing** and enter the number of used first-sheet positions. Reset it to zero
   for a new sheet.
@@ -63,6 +65,57 @@ paper size and select **Actual size / 100%**. Measure a test print before cuttin
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+
+class CategoryDialog(QDialog):
+    def __init__(self, parent, counts):
+        super().__init__(parent)
+        self.setWindowTitle("Select cable categories")
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Choose the cable categories to import."))
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        items = QVBoxLayout(content)
+        self.checks = {}
+        for category, count in counts.items():
+            check = QCheckBox(f"{category} ({count} cables)")
+            check.setEnabled(count > 0)
+            check.toggled.connect(self.update_buttons)
+            items.addWidget(check)
+            self.checks[category] = check
+        items.addStretch()
+        scroll.setWidget(content)
+        layout.addWidget(scroll)
+        controls = QHBoxLayout()
+        for title, value in (("Select all", True), ("Clear all", False)):
+            button = QPushButton(title)
+            button.clicked.connect(lambda checked=False, value=value: self.set_all(value))
+            controls.addWidget(button)
+        layout.addLayout(controls)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
+                                        QDialogButtonBox.StandardButton.Cancel)
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Import")
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        layout.addWidget(self.buttons)
+        self.update_buttons()
+        self.resize(430, 400)
+
+    def set_all(self, checked):
+        for check in self.checks.values():
+            if check.isEnabled():
+                check.setChecked(checked)
+
+    def update_buttons(self):
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(
+            any(check.isChecked() for check in self.checks.values()))
+
+    def accept(self):
+        self.result_value = [category for category, check in self.checks.items()
+                             if check.isChecked()]
+        if self.result_value:
+            super().accept()
 
 
 class InventoryDialog(QDialog):

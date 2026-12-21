@@ -24,7 +24,7 @@ class SheetLayout:
             raise ValueError("No labels fit on the sheet with these margins.")
         if sheet.skip_cells >= self.capacity:
             raise ValueError("Used first-sheet positions must be smaller than sheet capacity.")
-        self.labels = project.labels
+        self.labels = [label for label in project.labels if label.print_enabled]
         self.ends = list(accumulate(label.quantity for label in self.labels))
         self.total = self.ends[-1] if self.ends else 0
         self.page_count = ((self.total + sheet.skip_cells + self.capacity - 1) // self.capacity

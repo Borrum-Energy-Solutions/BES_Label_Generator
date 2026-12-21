@@ -1,4 +1,4 @@
-"""Read the operator's canonical cable patch without changing it."""
+﻿"""Read the operator's canonical cable patch without changing it."""
 import csv
 from dataclasses import replace
 from pathlib import Path
@@ -30,7 +30,8 @@ def categories(rows):
 
 
 def selected_rows(rows, category=None):
-    return [r for r in rows if (category is None or r["category"] == category)
+    chosen = None if category is None else {category} if isinstance(category, str) else set(category)
+    return [r for r in rows if (chosen is None or r["category"] in chosen)
             and r["status"].upper() in {"PLANNED", "VERIFIED", "FIELD_VERIFIED"}
             and r["destination"] and r["purpose"]
             and (r["source"] or r["category"] == "POWER")]
