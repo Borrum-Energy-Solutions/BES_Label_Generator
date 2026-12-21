@@ -1,8 +1,10 @@
 ﻿from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-    QLineEdit, QMessageBox, QScrollArea, QSpinBox, QTextBrowser, QVBoxLayout, QWidget,
+    QLabel, QLineEdit, QMessageBox, QScrollArea, QSpinBox, QTextBrowser,
+    QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
+from .bes_inventory import endpoint_text
 from .models import ALIGNMENTS, FAMILIES, MAX_COPIES, MAX_LINES, PAPER, Sheet, Template
 from .validation import validate_sheet, validate_template
 
@@ -40,9 +42,10 @@ area**, a **15 mm blank wrapping area**, **three bold centered lines**, and
 - **File → Import CSV** maps your headers to text lines and an optional quantity.
   You can map CSV to any supported line count. Unmapped lines stay blank.
   A blank or unmapped quantity uses the template default.
-- **File → Import BES inventory** requires a three-line template. Select
-  `network/port-map.md` from your local `office-infrastructure` checkout. The app
-  skips incomplete and repeated connections within the import.
+- **File → Import BES inventory** opens `inventory/cables.yaml` from your local
+  `office-infrastructure` checkout. Review cable types and verification status.
+  Only approved, field-verified records with three approved text lines become
+  printable labels; each has two copies.
 - **File → Save project** keeps labels, formatting, quantities, template, and sheet
   settings in JSON. **Export CSV** exports the text and quantities.
 
@@ -57,6 +60,49 @@ paper size and select **Actual size / 100%**. Measure a test print before cuttin
 """)
         layout.addWidget(guide)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+
+class InventoryDialog(QDialog):
+    def __init__(self, parent, data, ready, skipped):
+        super().__init__(parent)
+        self.setWindowTitle("BES cable inventory")
+        self.resize(1100, 650)
+        layout = QVBoxLayout(self)
+        summary = QLabel(
+            f"{ready + skipped} cable records · {ready} printable · "
+            f"{skipped} withheld · Label approval: {data['label_approval']}"
+        )
+        layout.addWidget(summary)
+        tree = QTreeWidget()
+        tree.setHeaderLabels(["Cable type / endpoint A", "Endpoint B", "Purpose", "Status", "Notes"])
+        for category, records in data["cables"].items():
+            group = QTreeWidgetItem(tree, [f"{category.replace('_', ' ').title()} ({len(records)})"])
+            for record in records:
+                notes = str(record.get("notes", ""))
+                child = QTreeWidgetItem(group, [
+                    endpoint_text(record["a"]), endpoint_text(record["b"]),
+                    record["purpose"], record["status"].replace("_", " "), notes,
+                ])
+                child.setToolTip(4, notes)
+            group.setExpanded(True)
+        tasks = data.get("verification_tasks", [])
+        if isinstance(tasks, list) and tasks:
+            group = QTreeWidgetItem(tree, [f"Verification tasks ({len(tasks)})"])
+            for task in tasks:
+                if isinstance(task, dict):
+                    action = str(task.get("action", ""))
+                    item = QTreeWidgetItem(group, [str(task.get("topic", "")), "", "", "To verify", action])
+                    item.setToolTip(4, action)
+        for column, width in enumerate((260, 230, 220, 140, 350)):
+            tree.setColumnWidth(column, width)
+        layout.addWidget(tree)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        if ready:
+            button = buttons.addButton(f"Import {ready} approved cables",
+                                       QDialogButtonBox.ButtonRole.AcceptRole)
+            button.clicked.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 

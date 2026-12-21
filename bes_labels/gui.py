@@ -13,9 +13,10 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__
-from .bes_inventory import import_inventory
+from .bes_inventory import labels_from_inventory, read_cable_inventory
 from .csv_data import csv_columns, export_csv, import_csv
-from .dialogs import CsvDialog, HelpDialog, SheetDialog, TemplateDialog, combo, integer, spin
+from .dialogs import (CsvDialog, HelpDialog, InventoryDialog, SheetDialog,
+                      TemplateDialog, combo, integer, spin)
 from .layout import SheetLayout
 from .models import ALIGNMENTS, MAX_COPIES, Label, Line, Project
 from .pdf_export import export_pdf, label_pdf, sheet_pdf
@@ -381,19 +382,25 @@ class MainWindow(QMainWindow):
                     self.statusBar().showMessage(f"Imported {len(labels)} CSV labels.", 8000)
 
     def open_inventory(self):
-        default_map = (Path.home() / "Documents" / "Office_Infrastructure"
-                       / "office-infrastructure" / "network" / "port-map.md")
-        start = default_map if default_map.is_file() else Path.home() / "Documents"
+        default_inventory = (Path.home() / "Documents" / "Office_Infrastructure"
+                             / "office-infrastructure" / "inventory" / "cables.yaml")
+        start = default_inventory if default_inventory.is_file() else Path.home() / "Documents"
         path, _ = QFileDialog.getOpenFileName(
-            self, "Select the BES inventory port map", str(start), "Markdown (*.md)"
+            self, "Select the BES cable inventory", str(start), "YAML (*.yaml *.yml)"
         )
-        if path:
-            result = self._attempt(import_inventory, path, self.project.template)
-            if result is not None:
-                labels, skipped = result
-                self.append_labels(labels)
-                QMessageBox.information(self, "BES inventory",
-                                        f"Imported {len(labels)} cable labels. Skipped {skipped} incomplete or repeated rows.")
+        if not path:
+            return
+        data = self._attempt(read_cable_inventory, path)
+        if data is None:
+            return
+        result = self._attempt(labels_from_inventory, data, self.project.template)
+        if result is None:
+            return
+        labels, skipped = result
+        dialog = InventoryDialog(self, data, len(labels), skipped)
+        if dialog.exec():
+            self.append_labels(labels)
+            self.statusBar().showMessage(f"Imported {len(labels)} approved cables.", 8000)
 
     def write_csv(self):
         path = self.choose("Export CSV", "CSV (*.csv)", saving=True)

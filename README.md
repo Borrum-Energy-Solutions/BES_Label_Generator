@@ -47,7 +47,22 @@ Map any source column to any line in the import dialog. An unmapped line is blan
 
 ## BES infrastructure import
 
-In **File → Import BES inventory**, select `network/port-map.md` from your local `office-infrastructure` checkout. The adapter reads that table's **Switch**, **Port**, **Connected device**, and **Device NIC** columns. It maps them into the three printable lines as switch, port and device, and device NIC. It skips rows with unknown endpoints and exact endpoint duplicates within the import. Imported rows append to the project. The checkout is read-only and optional for all other features.
+In **File → Import BES inventory**, select `inventory/cables.yaml` from your local
+`office-infrastructure` checkout. The review dialog groups every physical cable
+record by category and shows endpoints, purpose, verification status and notes.
+Incomplete candidates remain visible but cannot be added to the print project.
+
+The YAML must use schema version 1 and a `cables` mapping of category names to
+lists. Only when top-level `label_approval: approved` is set, a cable has
+`status: field_verified`, both endpoints are complete, and its `label_lines`
+contains exactly three approved nonblank strings will it import as a label
+with **two identical copies**. Reversed duplicate endpoint pairs are skipped.
+The checkout stays read-only. Approve wiring and the naming convention in the
+infrastructure inventory before providing `label_lines`; no draft labels are
+auto-generated. CSV and manually created labels are unchanged.
+
+The older `network/port-map.md` is historical documentation, not the GUI import
+source.
 
 ## Tests
 
