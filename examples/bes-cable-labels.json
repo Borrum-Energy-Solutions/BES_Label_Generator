@@ -1,0 +1,45 @@
+﻿{
+  "version": 1,
+  "template": {
+    "name": "BES network cable",
+    "width": 25,
+    "height": 30,
+    "wrap": 15,
+    "padding": 1,
+    "lines": 3,
+    "family": "Vera Sans",
+    "size": 36,
+    "bold": true,
+    "align": "Center",
+    "guides": true,
+    "copies": 2
+  },
+  "sheet": {
+    "width": 215.9,
+    "height": 279.4,
+    "left": 10,
+    "right": 10,
+    "top": 10,
+    "bottom": 10,
+    "gap_x": 0,
+    "gap_y": 0
+  },
+  "labels": [
+    {
+      "lines": [
+        {"text": "SAMPLE A"},
+        {"text": "DEMO CABLE"},
+        {"text": "END 01"}
+      ],
+      "quantity": 2
+    },
+    {
+      "lines": [
+        {"text": "SAMPLE B"},
+        {"text": "DEMO CABLE"},
+        {"text": "END 02"}
+      ],
+      "quantity": 2
+    }
+  ]
+}
