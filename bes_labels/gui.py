@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .bes_inventory import import_inventory
 from .csv_data import csv_columns, export_csv, import_csv
-from .dialogs import CsvDialog, SheetDialog, TemplateDialog, combo, integer, spin
+from .dialogs import CsvDialog, HelpDialog, SheetDialog, TemplateDialog, combo, integer, spin
 from .layout import SheetLayout
 from .models import ALIGNMENTS, MAX_COPIES, Label, Line, Project
 from .pdf_export import export_pdf, label_pdf, sheet_pdf
@@ -41,6 +41,7 @@ class MainWindow(QMainWindow):
         file = self.menuBar().addMenu("&File")
         template = self.menuBar().addMenu("&Template")
         sheet = self.menuBar().addMenu("&Sheet")
+        help_menu = self.menuBar().addMenu("&Help")
         toolbar = self.addToolBar("Project")
         toolbar.setMovable(False)
 
@@ -67,6 +68,7 @@ class MainWindow(QMainWindow):
         action(template, "Load template…", self.open_template)
         action(template, "Save template as…", self.write_template)
         action(sheet, "Paper, margins and spacing…", self.edit_sheet, show=True)
+        action(help_menu, "How to use…", self.show_help, QKeySequence.StandardKey.HelpContents)
 
         split = QSplitter(Qt.Orientation.Horizontal)
         self.setCentralWidget(split)
@@ -118,6 +120,11 @@ class MainWindow(QMainWindow):
         button.clicked.connect(callback)
         layout.addWidget(button)
         return button
+
+    def show_help(self):
+        dialog = HelpDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
 
     def refresh_table(self, row=0):
         template = self.project.template
@@ -374,9 +381,14 @@ class MainWindow(QMainWindow):
                     self.statusBar().showMessage(f"Imported {len(labels)} CSV labels.", 8000)
 
     def open_inventory(self):
-        directory = QFileDialog.getExistingDirectory(self, "Select the office-infrastructure checkout")
-        if directory:
-            result = self._attempt(import_inventory, directory, self.project.template)
+        default_map = (Path.home() / "Documents" / "Office_Infrastructure"
+                       / "office-infrastructure" / "network" / "port-map.md")
+        start = default_map if default_map.is_file() else Path.home() / "Documents"
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Select the BES inventory port map", str(start), "Markdown (*.md)"
+        )
+        if path:
+            result = self._attempt(import_inventory, path, self.project.template)
             if result is not None:
                 labels, skipped = result
                 self.append_labels(labels)

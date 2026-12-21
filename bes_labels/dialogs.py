@@ -1,10 +1,64 @@
 ﻿from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-    QLineEdit, QMessageBox, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
+    QLineEdit, QMessageBox, QScrollArea, QSpinBox, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from .models import ALIGNMENTS, FAMILIES, MAX_COPIES, MAX_LINES, PAPER, Sheet, Template
 from .validation import validate_sheet, validate_template
+
+
+class HelpDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("BES Label Generator Help")
+        self.resize(660, 600)
+        layout = QVBoxLayout(self)
+        guide = QTextBrowser()
+        guide.setMarkdown(f"""+# How to use BES Label Generator
+
+### Create and edit labels
+
+Click **Add label**, select its row, and enter text in the controls below the table.
+Set **Copies** for each label. Change the maximum point size, weight, and alignment
+on each line, or leave them on **Default** to use the template. The app shrinks text
+as needed to fit. Use **Duplicate** or **Delete** on the selected row.
+
+### Choose a template and line count
+
+Go to **Template → Edit template → Text lines** to choose **1–{MAX_LINES} lines**.
+The project uses one template for all labels. Set its dimensions, lower blank wrapping
+area, padding, font, cutting guides, and default copies in the same dialog. The
+remaining height above the blank area is printable. Use **Save template as** and
+**Load template** to reuse settings across projects.
+
+The default BES network cable template is **25 × 30 mm**, with a **15 mm printed
+area**, a **15 mm blank wrapping area**, **three bold centered lines**, and
+**two copies** per cable.
+
+### Import and save
+
+- **File → Import CSV** maps your headers to text lines and an optional quantity.
+  You can map CSV to any supported line count. Unmapped lines stay blank.
+  A blank or unmapped quantity uses the template default.
+- **File → Import BES inventory** requires a three-line template. Select
+  `network/port-map.md` from your local `office-infrastructure` checkout. The app
+  skips incomplete and repeated connections within the import.
+- **File → Save project** keeps labels, formatting, quantities, template, and sheet
+  settings in JSON. **Export CSV** exports the text and quantities.
+
+### Preview and print
+
+Use **Sheet → Paper, margins and spacing** to choose US Letter, A4, or custom paper.
+The app arranges the copies and adds pages as needed. Use **Label preview** to
+inspect the selected label and **Sheet preview** to check the layout and browse pages.
+
+Choose **File → Export PDF** or **Print via PDF viewer**. In the viewer, match the
+paper size and select **Actual size / 100%**. Measure a test print before cutting.
+""")
+        layout.addWidget(guide)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
 
 
 def combo(items):

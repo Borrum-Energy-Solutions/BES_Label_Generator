@@ -47,7 +47,7 @@ Map any source column to any line in the import dialog. An unmapped line is blan
 
 ## BES infrastructure import
 
-Select the root of the local `office-infrastructure` checkout in **File → Import BES inventory**. The switch inventory references `network/port-map.md`. The adapter reads that table's **Switch**, **Port**, **Connected device**, and **Device NIC** columns. It maps them into the three printable lines as switch, port and device, and device NIC. It skips rows with unknown endpoints and exact endpoint duplicates within the import. Imported rows append to the project. The checkout is read-only and optional for all other features.
+In **File → Import BES inventory**, select `network/port-map.md` from your local `office-infrastructure` checkout. The adapter reads that table's **Switch**, **Port**, **Connected device**, and **Device NIC** columns. It maps them into the three printable lines as switch, port and device, and device NIC. It skips rows with unknown endpoints and exact endpoint duplicates within the import. Imported rows append to the project. The checkout is read-only and optional for all other features.
 
 ## Tests
 

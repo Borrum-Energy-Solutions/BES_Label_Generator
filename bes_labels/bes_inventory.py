@@ -11,11 +11,17 @@ def _cells(line):
     return [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip()[1:-1])]
 
 
-def import_inventory(checkout, template):
+def import_inventory(source, template):
     """Read observed endpoints from the checkout's physical port map."""
     if template.lines != 3:
         raise ValueError("Select a three-line template before importing BES cables.")
-    path = Path(checkout) / "network" / "port-map.md"
+    path = Path(source)
+    if path.is_dir():
+        port_map = path / "network" / "port-map.md"
+        nested_map = path / "office-infrastructure" / "network" / "port-map.md"
+        path = port_map if port_map.is_file() or not nested_map.is_file() else nested_map
+    if not path.is_file():
+        raise ValueError(f"Could not find the port map at {path}. Select the port-map.md file.")
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     for index, line in enumerate(lines):
         if line.strip().startswith("|") and set(ENDPOINTS).issubset(_cells(line)):

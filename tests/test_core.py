@@ -81,8 +81,9 @@ class FileTests(unittest.TestCase):
         self.assertEqual(load_template(path), self.project.template)
 
     def test_port_map_omits_unknown_and_duplicates(self):
-        port_map = self.root / "network" / "port-map.md"
-        port_map.parent.mkdir()
+        checkout = self.root / "office-infrastructure"
+        port_map = checkout / "network" / "port-map.md"
+        port_map.parent.mkdir(parents=True)
         port_map.write_text(
             "| Switch | Port | Connected device | Device NIC |\n"
             "|---|---|---|---|\n"
@@ -91,10 +92,12 @@ class FileTests(unittest.TestCase):
             "| Switch A | te4 | node | eth2 |\n",
             encoding="utf-8",
         )
-        labels, skipped = import_inventory(self.root, self.project.template)
-        self.assertEqual(skipped, 2)
-        self.assertEqual(labels, [Label.from_text(self.project.template,
-                                                ["Switch A", "te4 / node", "eth2"])])
+        for source in (port_map, checkout, self.root):
+            with self.subTest(source=source):
+                labels, skipped = import_inventory(source, self.project.template)
+                self.assertEqual(skipped, 2)
+                self.assertEqual(labels, [Label.from_text(self.project.template,
+                                                        ["Switch A", "te4 / node", "eth2"])])
 
     def test_vector_letter_geometry(self):
         path = self.root / "labels.pdf"
